@@ -66,6 +66,7 @@ const makeIO = () => {
 };
 const aliceId = "0123456789abcdef01234567";
 const bobId = "abcdef0123456789abcdef01";
+const charlieId = "111111111111111111111111";
 beforeEach(() => {
   for (const list of Object.values(calls)) list.length = 0;
   candidates = [];
@@ -152,6 +153,33 @@ test("text-only searches remain compatible with optional schedules", async () =>
     assert.equal(comparisons, 1);
     assert.deepEqual(calls.searches[0][0], { isLocked: false, userId: { $ne: aliceId } });
   });
+});
+
+test("equal text scores prefer the longer wait, then a stable user ID", async () => {
+  const sameTime = new Date("2028-02-29T14:00:00Z");
+  for (const [first, second, expected] of [
+    [
+      { userId: charlieId, query: "shopping", created_at: new Date("2028-02-29T14:01:00Z") },
+      { userId: bobId, query: "shopping", created_at: sameTime }, bobId,
+    ],
+    [
+      { userId: bobId, query: "shopping", created_at: sameTime },
+      { userId: charlieId, query: "shopping", created_at: sameTime }, charlieId,
+    ],
+  ]) {
+    for (const order of [[first, second], [second, first]]) {
+      await fakeTimers(async ({ scheduled }) => {
+        candidates = order;
+        lockResults = [{ _id: aliceId }, { _id: expected }];
+        const io = makeIO();
+        const service = createSearchService(io, { compare: async () => ({ similarity_score: 0.8 }) });
+        await service.startSearch(aliceId, "shopping", { id: "socket-a" });
+        await scheduled[0].callback();
+        const result = io.events.find(({ room }) => room === `user:${aliceId}`);
+        assert.equal(result?.payload.matches.user._id, expected);
+      });
+    }
+  }
 });
 
 test("cleanupSearch cancels its timer and deletes only its search record", async () => {
