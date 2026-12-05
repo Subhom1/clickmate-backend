@@ -17,6 +17,14 @@ const timeToMinutes = (time) => {
 const minutesToTime = (minutes) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
+const waitedLonger = (candidate, current) => {
+  // Equal scores prefer the earlier search; user ID settles identical timestamps.
+  const candidateStarted = candidate.created_at ? new Date(candidate.created_at).getTime() : 0;
+  const currentStarted = current.created_at ? new Date(current.created_at).getTime() : 0;
+  return candidateStarted < currentStarted ||
+    (candidateStarted === currentStarted && String(candidate.userId) < String(current.userId));
+};
+
 const scheduleFilter = ({ date, time, availabilityStart, availabilityEnd }) => {
   // Narrow candidates by schedule before asking the worker to compare their text.
   if (availabilityStart && availabilityEnd) {
@@ -160,7 +168,8 @@ export const createSearchService = (io, similarityService) => {
             }
             similarityCache.set(cacheKey, result);
             if (typeof result.similarity_score !== "number") continue;
-            if (result.similarity_score > highestSimilarity) {
+            if (result.similarity_score > highestSimilarity ||
+              (bestMatch && result.similarity_score === highestSimilarity && waitedLonger(candidate, bestMatch))) {
               bestMatch = candidate;
               highestSimilarity = result.similarity_score;
             }
