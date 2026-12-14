@@ -2,6 +2,7 @@ import test, { mock, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
+import mongoose from "mongoose";
 
 const calls = { findOne: [], updateOne: [], userUpdates: [], saves: 0, find: [] };
 let findOneResult;
@@ -164,7 +165,11 @@ test("unread-messages rejects malformed user IDs before querying", async () => {
 
 test("unread-messages reports unread message counts and the other participant", async () => {
   findResult = [
-    { participants: [aliceId, bobId], messages: [{ readBy: [] }, { readBy: [aliceId] }, { readBy: [bobId] }] },
+    { participants: [aliceId, bobId], messages: [
+      { readBy: [] },
+      { readBy: [new mongoose.Types.ObjectId(aliceId)] },
+      { readBy: [new mongoose.Types.ObjectId(bobId)] },
+    ] },
     { participants: [aliceId, "fedcba9876543210fedcba98"], messages: [] },
   ];
   const res = await invoke("/unread-messages/:userId", "get", { params: { userId: aliceId }, user: user(aliceId) });

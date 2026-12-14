@@ -46,7 +46,7 @@ router.get("/unread-messages/:userId", authenticate, loadAuthenticatedUser, requ
     const chats = await Chat.find({ participants: userId });
     res.json(chats.map((chat) => ({
       userId: chat.participants.find((id) => id.toString() !== userId),
-      count: chat.messages.filter((message) => !message.readBy.includes(userId)).length,
+      count: chat.messages.filter((message) => !message.readBy.some((readerId) => String(readerId) === userId)).length,
     })));
   } catch (error) { console.error(error); res.status(500).send("Server error"); }
 });
