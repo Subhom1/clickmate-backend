@@ -5,6 +5,8 @@ import { admin } from "../middleware/auth.js";
 import { normalizeEmail, isValidObjectId, isValidSearchDate, isValidSearchTime } from "../utils/validation.js";
 import { saveMessage } from "../services/chatService.js";
 
+const supportedSearchFields = new Set(["userId", "query", "date", "time", "timeZone", "utcOffsetMinutes"]);
+
 export const registerSocketHandlers = (io, searchService) => {
   io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
@@ -41,8 +43,15 @@ export const registerSocketHandlers = (io, searchService) => {
       return entry.count <= max;
     };
 
-    socket.on("submit_keyword", async ({ userId, query, date, time, timeZone, utcOffsetMinutes } = {}) => {
+    socket.on("submit_keyword", async (request = {}) => {
       if (!eventAllowed("search", 10)) return socket.emit("error", { message: "Too many searches; try again later." });
+      if (!request || typeof request !== "object" || Array.isArray(request)) {
+        return socket.emit("error", { code: "INVALID_SEARCH_REQUEST", message: "Invalid search request." });
+      }
+      if (Object.keys(request).some((field) => !supportedSearchFields.has(field))) {
+        return socket.emit("error", { code: "UNSUPPORTED_SEARCH_FIELD", message: "This search option is not supported yet." });
+      }
+      const { userId, query, date, time, timeZone, utcOffsetMinutes } = request;
       const normalizedQuery = typeof query === "string" ? query.trim().replace(/\s+/g, " ") : "";
       const authenticatedUserId = socket.user._id.toString();
       if (!userId || !normalizedQuery) return socket.emit("error", { message: "UserId and query are required." });
