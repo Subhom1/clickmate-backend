@@ -129,6 +129,10 @@ Each authenticated socket joins only its private user room. Chat rooms require a
 | `POST` | `/add-explore-category` | Create an empty explore category. | Admin |
 | `POST` | `/add-items/:categoryId` | Add up to ten text/image items. | Admin |
 
+The planned city and attraction API, matching rules, and rollout are defined in
+[the Local Explore contract](docs/local-explore-contract.md). Local filters are
+not accepted by the current search socket.
+
 ### Explore uploads
 
 `POST /add-items/:categoryId` accepts `multipart/form-data`:

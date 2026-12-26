@@ -157,6 +157,37 @@ test("submit_keyword keeps date and time independently optional for existing scr
   ]);
 });
 
+test("submit_keyword rejects unimplemented local filters and other unknown fields before replacing a search", async () => {
+  const { socket } = await setupConnectedSocket();
+  await socket.handlers.submit_keyword({ userId, query: "existing search" });
+  for (const extra of [
+    { cityId: "aaaaaaaaaaaaaaaaaaaaaaaa" },
+    { attractionId: "bbbbbbbbbbbbbbbbbbbbbbbb" },
+    { searchScope: "city" },
+    { location: { latitude: 0, longitude: 0 } },
+  ]) {
+    await socket.handlers.submit_keyword({ userId, query: "hikes", ...extra });
+  }
+  assert.equal(calls.starts.length, 1);
+  assert.equal(calls.starts[0][1], "existing search");
+  assert.deepEqual(socket.emitted, Array.from({ length: 4 }, () => ({
+    event: "error",
+    payload: { code: "UNSUPPORTED_SEARCH_FIELD", message: "This search option is not supported yet." },
+  })));
+});
+
+test("submit_keyword rejects malformed request bodies without changing an active search", async () => {
+  const { socket } = await setupConnectedSocket();
+  await socket.handlers.submit_keyword({ userId, query: "existing search" });
+  await socket.handlers.submit_keyword(null);
+  await socket.handlers.submit_keyword([]);
+  assert.equal(calls.starts.length, 1);
+  assert.deepEqual(socket.emitted, Array.from({ length: 2 }, () => ({
+    event: "error",
+    payload: { code: "INVALID_SEARCH_REQUEST", message: "Invalid search request." },
+  })));
+});
+
 test("submit_keyword rejects malformed date or time before starting search", async () => {
   const { socket } = await setupConnectedSocket();
   await socket.handlers.submit_keyword({ userId, query: "walk", date: "2027-02-29" });

@@ -1,0 +1,93 @@
+# Local Explore API contract
+
+This document defines the next Explore protocol. This change implements only
+the rejection rule in "Current release". City and attraction records, catalog
+endpoints, and local matching are separate implementation tasks; clients must
+not send local fields until those tasks are deployed across the backend fleet.
+
+## Current release
+
+`GET /explore` still returns curated categories and `{ text, imgUrl }` items.
+`submit_keyword` still matches the category `query` and optional date/time.
+The selected card is an idea shown by the client, not a match constraint. The
+socket now rejects unknown fields, including `cityId`, `attractionId`, and
+`searchScope`, with `{ code: "UNSUPPORTED_SEARCH_FIELD", message }` before
+replacing any active search. Clients connected to an upgraded server can
+detect unsupported fields instead of receiving a misleading category-only match.
+
+## Canonical identity and catalog
+
+City and attraction IDs are ClickMate-owned, lowercase 24-character hexadecimal
+ObjectId strings. Provider IDs remain separate. A city has an ID, display name,
+region and country, and an `active` or unavailable status. An attraction has an
+ID, one `cityId`, a category key, title, display description, source and update
+time, status, and image URL with attribution and usage metadata. A removed or
+paused record cannot start a new local search. These are place records; they do
+not contain a user's location or attendance.
+
+The versioned read API will be `GET /explore/v2/cities` and
+`GET /explore/v2/attractions?cityId=<id>&cursor=<cursor>&limit=<n>`. Both use
+bounded pagination and return `items` plus `nextCursor` (null at the end).
+Attraction items include their stable ID, city ID, display fields, status, and
+image attribution. Invalid IDs and cursors have typed 400 responses; unknown
+or unavailable cities have typed 404 or 410 responses; service failures use
+503 without turning a failed fetch into an empty catalog. `/explore` remains
+available for older clients. Provider selection, image rights, data fields,
+limits, and cursor encoding will be finalized in the catalog tasks.
+
+## Local search request
+
+An authenticated `submit_keyword` retains `userId`, normalized nonempty
+`query`, and independently optional date/time fields under the existing
+schedule contract. Local requests add one of these explicit modes:
+
+| `searchScope` | Required IDs | Meaning |
+| --- | --- | --- |
+| omitted | neither ID | Legacy category search, unrestricted by city or attraction. |
+| `city` | `cityId` | Open to any active attraction in that city; no `attractionId`. |
+| `attraction` | `cityId`, `attractionId` | Proposes that active attraction in its recorded city. |
+
+An attraction ID must resolve to an active record in the selected active city,
+and its canonical category key must equal the submitted `query`.
+Malformed IDs, missing IDs, an attraction in another city, an unavailable
+record, or an unsupported scope produce typed errors before the search replaces
+an existing attempt. The server resolves IDs from canonical records; the client
+cannot supply a place title, provider ID, image URL, coordinates, or city name
+as authority. `query` remains a category preference and the existing similarity
+and schedule gates still apply.
+
+## Matching and result
+
+Two attraction searches can pair only when both select the same attraction.
+Two city-wide searches can pair in the same city and choose a place together.
+A city-wide search can pair with an attraction search in that city because the
+city-wide participant is open to any place; the result must show the proposed
+attraction to both participants. Cross-city searches cannot pair. A local
+search cannot pair with a legacy category-only search, because the legacy
+request never agreed to a city. `localExploreScopesCompatible` specifies this
+geographic gate; it does not replace text, schedule, identity, or lifecycle
+checks. Result payloads must carry stable city and optional attraction IDs
+when this matching path is implemented.
+
+## Migration and privacy
+
+Records without `searchScope` or IDs remain legacy records and can match only
+other legacy records. A malformed record containing an ID without a valid scope
+is incompatible with every search. Newer clients keep legacy search available.
+Old backend instances can silently ignore new fields, so a client capability
+check against one instance is insufficient: deploy the rejection rule and then
+the complete local implementation to every instance before enabling local
+requests. On rollback, disable local requests and drain local search records
+before older matching code serves traffic.
+
+The client requires a manually chosen city only for local discovery. Precise
+device coordinates remain optional and are not part of this contract. Do not
+log selected places with user IDs outside the short-lived search lifecycle.
+
+## Testable boundary in this PR
+
+`utils/localExploreContract.js` validates canonical IDs, active city and
+attraction membership, and local scope compatibility using supplied records.
+It is a contract helper for the future catalog and search tasks; the current
+socket does not call it or accept local fields. Socket tests assert that local
+fields are rejected today and that legacy date/time requests still work.
