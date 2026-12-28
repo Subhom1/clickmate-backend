@@ -1,9 +1,10 @@
 # Local Explore API contract
 
-This document defines the next Explore protocol. This change implements only
-the rejection rule in "Current release". City and attraction records, catalog
-endpoints, and local matching are separate implementation tasks; clients must
-not send local fields until those tasks are deployed across the backend fleet.
+This document defines the next Explore protocol. The rejection rule in
+"Current release" and canonical record schemas are implemented. Catalog
+endpoints, ingestion, and local matching are separate implementation tasks;
+clients must not send local fields until those tasks are deployed across the
+backend fleet.
 
 ## Current release
 
@@ -24,6 +25,20 @@ ID, one `cityId`, a category key, title, display description, source and update
 time, status, and image URL with attribution and usage metadata. A removed or
 paused record cannot start a new local search. These are place records; they do
 not contain a user's location or attendance.
+
+`explore_cities` and `explore_attractions` are separate from the legacy
+`explore` collection. A city has a unique lowercase key such as `ie-dublin` and
+starts `unavailable`. An attraction starts `draft`, belongs to a city ObjectId,
+and has a validated GeoJSON point `[longitude, latitude]`. Its source has a
+provider (`wikidata` or `manual`), external ID, and fetch timestamp; a unique
+compound index on provider and external ID rejects duplicate provider places.
+Attraction IDs never derive from that provider ID. An image is optional. When
+present, it requires a reviewed HTTPS asset URL, file-page URL, author, credit,
+license, license URL, review time, and reviewer ID. `removed` image status means
+the future catalog must not return its URL. These schemas do not publish or
+ingest records, and model validation alone does not verify a Commons license or
+enforce cross-document city membership. The ingestion and catalog tasks must
+handle both before any record becomes visible.
 
 The versioned read API will be `GET /explore/v2/cities` and
 `GET /explore/v2/attractions?cityId=<id>&cursor=<cursor>&limit=<n>`. Both use
