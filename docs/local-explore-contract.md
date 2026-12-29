@@ -40,6 +40,15 @@ ingest records, and model validation alone does not verify a Commons license or
 enforce cross-document city membership. The ingestion and catalog tasks must
 handle both before any record becomes visible.
 
+The first ingestion step provides only `buildCandidateQuery`: a bounded
+Wikidata query for image-bearing museums, parks, castles, and tourist
+attractions near a supplied city center. It caps the radius at 25 km and the
+result count at 50. It does not call Wikidata, approve image licenses, write
+records, or change either API. The following ingestion steps will add a
+rate-aware fetch client, image review, idempotent persistence, and refresh
+operations. See the [Wikidata Query Service limits](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual)
+before connecting this query to a scheduled job.
+
 The versioned read API will be `GET /explore/v2/cities` and
 `GET /explore/v2/attractions?cityId=<id>&cursor=<cursor>&limit=<n>`. Both use
 bounded pagination and return `items` plus `nextCursor` (null at the end).
