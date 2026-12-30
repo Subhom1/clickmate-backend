@@ -43,11 +43,16 @@ handle both before any record becomes visible.
 The first ingestion step provides only `buildCandidateQuery`: a bounded
 Wikidata query for image-bearing museums, parks, castles, and tourist
 attractions near a supplied city center. It caps the radius at 25 km and the
-result count at 50. It does not call Wikidata, approve image licenses, write
-records, or change either API. The following ingestion steps will add a
-rate-aware fetch client, image review, idempotent persistence, and refresh
-operations. See the [Wikidata Query Service limits](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual)
-before connecting this query to a scheduled job.
+result count at 50. `createWikidataClient` now executes that query server-side
+with one serialized request stream per client instance, a one-second request
+gap, an eight-second default timeout, and at most one retry. It identifies the
+operator and honors `Retry-After`; a longer wait is reported as throttled
+instead of retried early. The ingestion job must reuse one client instance and
+decide when to retry a throttled city. The client returns unreviewed candidate
+rows only; it does not approve image rights, write records, or serve user
+requests. The following steps add image review, idempotent persistence, and
+refresh operations. See the [Wikidata Query Service limits](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual)
+before connecting this client to a scheduled job.
 
 The versioned read API will be `GET /explore/v2/cities` and
 `GET /explore/v2/attractions?cityId=<id>&cursor=<cursor>&limit=<n>`. Both use
