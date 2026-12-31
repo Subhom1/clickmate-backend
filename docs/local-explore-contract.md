@@ -50,8 +50,18 @@ operator and honors `Retry-After`; a longer wait is reported as throttled
 instead of retried early. The ingestion job must reuse one client instance and
 decide when to retry a throttled city. The client returns unreviewed candidate
 rows only; it does not approve image rights, write records, or serve user
-requests. The following steps add image review, idempotent persistence, and
-refresh operations. See the [Wikidata Query Service limits](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual)
+requests. `commonsImageReview` now builds a single-file Commons metadata
+request, screens only an initial CC0, Public Domain, or CC BY 4.0 allowlist,
+and requires a trusted admin to confirm rights and supply plain-text author
+and credit before producing a schema-compatible image. Missing, inconsistent,
+or unsupported metadata produces no image, so the future catalog must show a
+placeholder. The API response is not proof of rights: [Commons warns that much
+metadata is not machine-readable](https://commons.wikimedia.org/wiki/Help:Machine-readable_data)
+and [asks reusers to verify each file](https://commons.wikimedia.org/wiki/Commons:Reuse).
+The admin workflow must review the file page and other rights, such as a
+recognizable person's privacy, and retain the review before persistence. The
+following steps add idempotent persistence and refresh operations. See the
+[Wikidata Query Service limits](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual)
 before connecting this client to a scheduled job.
 
 The versioned read API will be `GET /explore/v2/cities` and
