@@ -59,8 +59,17 @@ placeholder. The API response is not proof of rights: [Commons warns that much
 metadata is not machine-readable](https://commons.wikimedia.org/wiki/Help:Machine-readable_data)
 and [asks reusers to verify each file](https://commons.wikimedia.org/wiki/Commons:Reuse).
 The admin workflow must review the file page and other rights, such as a
-recognizable person's privacy, and retain the review before persistence. The
-following steps add idempotent persistence and refresh operations. See the
+recognizable person's privacy, and retain the review before persistence.
+`createAttractionDraftWriter` now performs an idempotent, insert-only draft
+upsert by provider and external ID. It requires an active canonical city,
+validates the draft schema, preserves the ClickMate ID and existing content,
+rejects an attempt to move a source place to another city, and never revives a
+removed record. The provider-identity unique index must exist before concurrent
+ingestion; the MongoDB integration test exercises that index. City membership
+here means a valid active city ID and a stable assignment. Geographic accuracy
+still needs editorial review. This writer never publishes an attraction or
+copies unreviewed image metadata. A separate approval step and refresh
+operations remain before the catalog can be served. See the
 [Wikidata Query Service limits](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual)
 before connecting this client to a scheduled job.
 
