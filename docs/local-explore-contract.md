@@ -68,10 +68,23 @@ removed record. The provider-identity unique index must exist before concurrent
 ingestion; the MongoDB integration test exercises that index. City membership
 here means a valid active city ID and a stable assignment. Geographic accuracy
 still needs editorial review. This writer never publishes an attraction or
-copies unreviewed image metadata. A separate approval step and refresh
-operations remain before the catalog can be served. See the
+copies unreviewed image metadata. Editorial approval is described below;
+refresh operations remain before the catalog can be served. See the
 [Wikidata Query Service limits](https://www.mediawiki.org/wiki/Wikidata_Query_Service/User_Manual)
 before connecting this client to a scheduled job.
+
+`createAttractionApprover` is the trusted editorial publication boundary. It
+requires an active city, an unchanged draft in that city, a dated editor
+confirmation of the city and content, and either a Commons file that passes
+metadata screening plus a human rights attestation or an explicit placeholder
+decision. It stores the editor, review time, and image decision. The draft's
+status and update time are checked in the publication write so a concurrent
+edit or removal cannot be overwritten. Active records require matching review
+metadata under document validation. This service is not exposed as a public
+endpoint; a future admin workflow must authenticate and authorize editors and
+retain the evidence behind their attestations. No catalog endpoint is enabled
+by this step. The future catalog must also check city availability at read time
+because a city can become unavailable after a place is approved.
 
 The versioned read API will be `GET /explore/v2/cities` and
 `GET /explore/v2/attractions?cityId=<id>&cursor=<cursor>&limit=<n>`. Both use

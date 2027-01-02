@@ -20,6 +20,14 @@ const imageSchema = new mongoose.Schema({
   status: { type: String, required: true, enum: ["approved", "removed"], default: "approved" },
 }, { _id: false });
 
+const publicationReviewSchema = new mongoose.Schema({
+  reviewerId: { type: String, required: true, trim: true, match: /^[a-zA-Z0-9._-]{3,100}$/ },
+  reviewedAt: { type: Date, required: true },
+  cityConfirmed: { type: Boolean, required: true, enum: [true] },
+  contentConfirmed: { type: Boolean, required: true, enum: [true] },
+  imageDisposition: { type: String, required: true, enum: ["reviewed", "placeholder"] },
+}, { _id: false });
+
 const attractionSchema = new mongoose.Schema({
   cityId: { type: mongoose.Schema.Types.ObjectId, ref: "explore_city", required: true },
   categoryKey: { type: String, required: true, trim: true, lowercase: true, match: /^[a-z0-9-]+$/, maxlength: 100 },
@@ -39,8 +47,23 @@ const attractionSchema = new mongoose.Schema({
   },
   source: { type: sourceSchema, required: true },
   image: imageSchema,
+  publicationReview: publicationReviewSchema,
   status: { type: String, required: true, enum: ["draft", "active", "paused", "removed"], default: "draft" },
 }, { collection: "explore_attractions", timestamps: true });
+
+attractionSchema.pre("validate", function requirePublicationReview() {
+  if (this.status !== "active") return;
+  if (!this.publicationReview?.cityConfirmed || !this.publicationReview?.contentConfirmed ||
+      !this.publicationReview?.reviewerId || !this.publicationReview?.reviewedAt ||
+      (this.publicationReview.imageDisposition === "reviewed" && this.image?.status !== "approved") ||
+      (this.publicationReview.imageDisposition === "reviewed" &&
+        (this.image?.reviewerId !== this.publicationReview.reviewerId ||
+          this.image?.reviewedAt?.getTime() !== this.publicationReview.reviewedAt.getTime())) ||
+      (this.publicationReview.imageDisposition === "placeholder" && this.image) ||
+      !["reviewed", "placeholder"].includes(this.publicationReview.imageDisposition)) {
+    this.invalidate("publicationReview", "Active attractions require city, content, and image or placeholder review.");
+  }
+});
 
 attractionSchema.index({ "source.provider": 1, "source.externalId": 1 }, { unique: true });
 attractionSchema.index({ cityId: 1, status: 1, _id: 1 });
